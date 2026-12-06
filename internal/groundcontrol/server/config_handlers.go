@@ -265,11 +265,20 @@ func (s *Server) CreateConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) UpdateConfig(w http.ResponseWriter, r *http.Request, configName string) {
-	var req ConfigMergePatch
-
-	if err := DecodeRequestBody(r, &req); err != nil {
+	patchJSON, err := configMergePatchFromRequest(r)
+	if err != nil {
 		log.Println("Error decoding request body: ", err)
-		HandleAppError(w, err)
+		if errors.Is(err, errInvalidConfigPatch) {
+			HandleAppError(w, &AppError{
+				Message: "Invalid request body",
+				Code:    http.StatusBadRequest,
+			})
+			return
+		}
+		HandleAppError(w, &AppError{
+			Message: "Internal Server Error",
+			Code:    http.StatusInternalServerError,
+		})
 		return
 	}
 
@@ -323,14 +332,7 @@ func (s *Server) UpdateConfig(w http.ResponseWriter, r *http.Request, configName
 		return
 	}
 
-	configJson, err := json.Marshal(req)
-	if err != nil {
-		log.Println("Could not marshal JSON: ", err)
-		HandleAppError(w, err)
-		return
-	}
-
-	patchedJson, err := jsonpatch.MergePatch(existing.Config, configJson)
+	patchedJson, err := jsonpatch.MergePatch(existing.Config, patchJSON)
 	if err != nil {
 		log.Printf("error: unable to apply patch %v", err)
 		err := &AppError{
