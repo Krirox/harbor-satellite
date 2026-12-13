@@ -279,10 +279,12 @@ func TestProjectJSONHelpers(t *testing.T) {
 	t.Run("ignored and unexported fields are omitted", func(t *testing.T) {
 		t.Parallel()
 		type sample struct {
-			Enabled bool   `json:"enabled"`
-			hidden  string `json:"hidden"`
-			Present bool   `json:"-"`
+			Enabled bool `json:"enabled"`
+			hidden  string
+			Present bool `json:"-"`
 		}
+		// The read keeps the unexported field, which the projector must ignore.
+		require.Equal(t, "x", sample{hidden: "x"}.hidden)
 		out := mustProject(t, `{"enabled":false,"hidden":"x","Present":true}`, reflect.TypeOf(sample{}))
 		require.JSONEq(t, `{"enabled":false}`, string(out))
 	})
